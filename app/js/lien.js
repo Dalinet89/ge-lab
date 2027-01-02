@@ -1,0 +1,16 @@
+/* Compte sur deux appareils. La base ne reçoit qu'un bloc chiffré, rangé sous une clé tirée de l'identifiant et du mot de passe.
+   Sans le mot de passe, personne ne peut le retrouver ni le lire, l'auteur non plus. */
+window.LIEN=(()=>{const B=(AUTEUR.compteur||'').replace(/\/+$/,''),Z='0123456789ABCDEFGHJKMNPQRSTVWXYZ',H=t=>GEL.sha(t).toString(16).padStart(64,'0'),b32=(h,n)=>{let v=BigInt('0x'+h),s='';for(let i=0;i<n;i++){s+=Z[Number(v&31n)];v>>=5n}return s};
+const norme=i=>{const t=String(i).trim().toLowerCase();if(t.includes('@'))return t.replace(/\s/g,'');const n=t.replace(/\D/g,'').replace(/^(00)?216(?=\d{8}$)/,'');return n};
+const valide=(i,m)=>{const n=norme(i);return!(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n)||/^\d{8,14}$/.test(n))?'Écrivez un numéro de téléphone ou une adresse e-mail.':String(m).length<6?'Le mot de passe doit avoir au moins 6 caractères.':m===n||/^(.)\1+$|^123456/.test(m)?'Ce mot de passe est trop facile.':''};
+/* dérivation lente : rend les essais en masse plus coûteux */
+async function cle(i,m){let x=H('GELAB-COMPTE|'+norme(i)+'|'+m);for(let n=0;n<4000;n++){x=H(x+m);if(n%250===249)await new Promise(r=>setTimeout(r))}return{k:b32(H('K|'+x),26),e:H('E|'+x)}}
+const flux=(e,n,L)=>{const o=new Uint8Array(L);for(let i=0,j=0;i<L;j++){const h=H(e+'|'+n+'|'+j);for(let q=0;q<32&&i<L;q++)o[i++]=parseInt(h.substr(q*2,2),16)}return o};
+const ferme=(o,e)=>{const u=new TextEncoder().encode(JSON.stringify(o)),a=new Uint8Array(12);crypto.getRandomValues(a);const n=[...a].map(x=>x.toString(16).padStart(2,'0')).join(''),f=flux(e,n,u.length);let s='';for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]^f[i]);const c=btoa(s);return n+'.'+H(e+'|'+n+'|'+c).slice(0,24)+'.'+c};
+const ouvre=(t,e)=>{const[n,h,c]=String(t).split('.');if(!c||H(e+'|'+n+'|'+c).slice(0,24)!==h)throw'illisible';const s=atob(c),f=flux(e,n,s.length),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)^f[i];return JSON.parse(new TextDecoder().decode(u))};
+const net=async(p,m,b)=>{let r;try{r=await fetch(`${B}/${p}.json`,{method:m||'GET',cache:'no-store',body:b===undefined?undefined:JSON.stringify(b)})}catch(e){throw'reseau'}if(!r.ok)throw r.status===401||r.status===403?'refus':'reseau';return r.json()};
+const lire=async L=>{const t=await net('l/'+L.k);return t?ouvre(t,L.e):null},ecrire=(L,o)=>net('l/'+L.k,'PUT',ferme(o,L.e));
+/* deux places par code : une place prise ne peut plus être changée, sauf par l'auteur */
+async function place(c,ap){for(let essai=0;essai<2;essai++){const a=await net('a/'+c)||{},L=Array.isArray(a)?a:[0,a[1],a[2]];if(L[1]===ap||L[2]===ap)return true;const n=!L[1]?1:!L[2]?2:0;if(!n)return false;try{await net(`a/${c}/${n}`,'PUT',ap);return true}catch(e){if(e!=='refus'||essai)throw e}}return false}
+const mele=(a,b)=>{const o=x=>x&&typeof x==='object'&&!Array.isArray(x);if(o(a)&&o(b)){const r={...a};for(const k in b)r[k]=k in a?mele(a[k],b[k]):b[k];return r}if(typeof a==='number'&&typeof b==='number')return Math.max(a,b);if(typeof a==='boolean'&&typeof b==='boolean')return a||b;if(Array.isArray(a)&&Array.isArray(b))return a.length>=b.length?a:b;return a??b};
+return{actif:!!B,valide,cle,lire,ecrire,place,mele,ferme,ouvre,norme}})();
